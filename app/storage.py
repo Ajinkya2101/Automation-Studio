@@ -6,7 +6,7 @@ import shutil
 from datetime import datetime
 from pathlib import Path
 
-from .config import DATA_DIR
+from .config import DATA_DIR, DEFAULT_COMPARTMENT
 
 SUITES = DATA_DIR / "suites"
 RUNS = DATA_DIR / "runs"
@@ -68,6 +68,23 @@ def list_suites() -> list[dict]:
         return []
     suites = [_read(p) for p in SUITES.glob("*/suite.json")]
     return sorted((s for s in suites if s), key=lambda s: s["uploaded_at"], reverse=True)
+
+
+def compartment(suite: dict) -> str:
+    """The compartment a suite (and so its test cases, recordings and runs) belongs to. Suites
+    made before compartments existed belong to the first one."""
+    return suite.get("compartment") or DEFAULT_COMPARTMENT
+
+
+def migrate_compartments() -> list[str]:
+    """Writes the compartment into suites made before compartments existed. Returns their IDs."""
+    moved = []
+    for suite in list_suites():
+        if not suite.get("compartment"):
+            suite["compartment"] = DEFAULT_COMPARTMENT
+            save_suite(suite)
+            moved.append(suite["id"])
+    return moved
 
 
 def find_case(suite: dict, case_id: str) -> dict | None:

@@ -53,7 +53,10 @@ const S = {
   actFilter: { q: '', action: '' },
   actLimit: 200,
   admin: null,
-  adminFilter: { user: '', status: '', q: '' },
+  adminFilter: { user: '', status: '', q: '', comp: '' },
+  role: 'user',     // user, admin or superadmin
+  compartment: '',  // the user's compartment; a superadmin's chosen one (new tests go there)
+  compartments: [], // a superadmin's choice of compartments
   help: false,
   showLocators: false,
   tpEdit: null,     // { si, ai } while a click's text is being made test data
@@ -88,10 +91,53 @@ function confirmDialog({ title, body, ok = 'OK', danger = false, focusCancel = f
 }
 
 // ------------------------------------------------------------------ data
+const isSuper = () => S.role === 'superadmin';
+
 async function loadCases() {
-  S.cases = await api('/api/cases');
+  // A superadmin works in one compartment at a time; everyone else sees only their own anyway.
+  S.cases = await api(`/api/cases${isSuper() && S.compartment ? `?compartment=${encodeURIComponent(S.compartment)}` : ''}`);
   renderCaseList();
 }
+
+// ------------------------------------------------------------------ compartments (superadmin)
+function renderCompSwitch() {
+  const box = $('#comp-switch');
+  box.hidden = !isSuper();
+  const key = `${S.compartment}|${!!S.session}|${S.compartments}`;
+  if (box.hidden || box.dataset.key === key) return;  // unchanged: keep the focus where it is
+  box.dataset.key = key;
+  box.innerHTML = `<span class="side-title" id="comp-title">Compartment</span>
+    <div class="seg" role="group" aria-labelledby="comp-title">${S.compartments.map(c =>
+      `<button type="button" data-act="comp" data-comp="${esc(c)}" aria-pressed="${c === S.compartment}"
+        ${S.session ? 'disabled title="Finish what is in progress first"' : ''}>${esc(c)}</button>`).join('')}</div>`;
+}
+
+async function switchCompartment(c) {
+  S.compartment = c;
+  localStorage.setItem('studio.compartment', c);
+  S.caseFilter = '';
+  $('#case-filter').value = '';
+  renderCompSwitch();
+  await loadCases();
+  announce(`${c} compartment`);
+  // A test case of the other compartment stays open only on the overview screens, not in the list.
+  if (S.sel && S.detail && S.detail.suite.compartment !== c) {
+    if (S.cases.length) await selectCase(S.cases[0].suite_id, S.cases[0].case_id);
+    else { Object.assign(S, { sel: null, detail: null, live: null, notice: null }); renderMain(); }
+  } else if (S.newForm) renderMain();
+}
+
+// ------------------------------------------------------------------ collapsible test case list
+function setSidebar(open, save = true) {
+  const side = $('#sidebar'), btn = $('#btn-side');
+  if (!open && side.contains(document.activeElement)) btn.focus();
+  $('#layout').classList.toggle('side-closed', !open);
+  side.inert = !open;  // nothing in a hidden list can be tabbed to
+  btn.setAttribute('aria-expanded', String(open));
+  btn.title = `${open ? 'Hide' : 'Show'} the test case list ( [ )`;
+  if (save) localStorage.setItem('studio.sidebar', open ? 'open' : 'closed');
+}
+const toggleSidebar = () => setSidebar($('#layout').classList.contains('side-closed'));
 
 async function selectCase(suite_id, case_id, keepLive = false) {
   const same = S.sel && S.sel.suite_id === suite_id && S.sel.case_id === case_id;
@@ -102,6 +148,13 @@ async function selectCase(suite_id, case_id, keepLive = false) {
   S.sel = { suite_id, case_id };
   if (!same) { S.notice = null; S.viewRun = null; S.tpEdit = null; S.tab = null; S.descOpen = false; S.runReason = ''; }
   S.detail = await api(`/api/suites/${suite_id}/cases/${encodeURIComponent(case_id)}`);
+  // A superadmin opening another compartment's test (a link, the admin overview) moves to that compartment.
+  if (isSuper() && S.detail.suite.compartment && S.detail.suite.compartment !== S.compartment) {
+    S.compartment = S.detail.suite.compartment;
+    localStorage.setItem('studio.compartment', S.compartment);
+    renderCompSwitch();
+    await loadCases();
+  }
   if (!S.tab || (S.tab === 'last' && !S.detail.runs.length)) S.tab = S.detail.runs.length ? 'last' : 'steps';
   if (!same) S.runForm = false;
   // Back on the test whose session is running: show its live panel again, with everything that happened meanwhile.
@@ -133,7 +186,7 @@ async function createFreeform() {
   try {
     const res = await api('/api/freeform', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ title: $('#nf-title').value, url: $('#nf-url').value }),
+      body: JSON.stringify({ title: $('#nf-title').value, url: $('#nf-url').value, compartment: S.compartment }),
     });
     S.notice = null;
     await loadCases();
@@ -154,6 +207,7 @@ function renderNewForm(main, notice) {
     <label for="nf-url">Start URL</label>
     <input id="nf-url" placeholder="https://…" inputmode="url" required>
     <div class="hint">For a site that needs a sign-in (e.g. Outlook or Fusion), you can sign in once before you record.</div>
+    ${S.compartment ? `<div class="hint">The test goes into the <b>${esc(S.compartment)}</b> compartment${isSuper() ? ' (change it at the top of the test case list)' : ''}.</div>` : ''}
     <div class="err-text" id="nf-error" role="alert"></div>
     <div class="foot"><button type="button" class="btn" data-act="nf-cancel">Cancel</button><button type="submit" class="btn primary" id="nf-create">Create test</button></div>
   </form>`;
@@ -206,7 +260,8 @@ async function upload(file) {
   const fd = new FormData();
   fd.append('file', file);
   try {
-    const res = await api('/api/suites', { method: 'POST', body: fd });
+    const res = await api(`/api/suites${S.compartment ? `?compartment=${encodeURIComponent(S.compartment)}` : ''}`,
+      { method: 'POST', body: fd });
     await loadCases();
     await selectCase(res.suite_id, res.cases[0]);
     if (res.warnings.length) {
@@ -330,6 +385,7 @@ function setStatus() {
     if (b.classList.contains('stage')) b.setAttribute('aria-disabled', String(off));  // stays focusable: its text says why
     else b.disabled = off;
   });
+  renderCompSwitch();
 }
 
 // What other users are doing, every few seconds; and our own session if it was started from another tab.
@@ -355,6 +411,7 @@ function showScreen(session) {
   const url = S.config.live_view_url;
   const shown = !!(session && url && session.live_view);
   $('#layout').classList.toggle('session', shown);
+  $('#btn-side').hidden = shown;  // the test case list makes way for the live view
   if (!shown) {
     box.hidden = true;
     frame.removeAttribute('src');
@@ -1181,7 +1238,7 @@ function describeEntry(e) {
 function renderActivity(main) {
   const F = S.actFilter;
   const present = [...new Set(S.activity.map(e => e.action))];
-  main.innerHTML = `<div class="page-head"><h1>${S.isAdmin ? 'Activity' : 'Your activity'}</h1>
+  main.innerHTML = `<div class="page-head"><h1>${S.isAdmin ? 'Activity' : 'Your activity'}${S.isAdmin ? ` <span class="comp-chip">${isSuper() ? 'All compartments' : esc(S.compartment)}</span>` : ''}</h1>
       <span class="muted">${S.isAdmin ? 'Who changed what' : 'What you did'}, newest first · <button class="btn small" data-act="act-refresh">Refresh</button></span></div>
     <div class="act-filters">
       <input type="search" id="af-text" placeholder="Search user, test case or detail" value="${esc(F.q)}" aria-label="Search activity">
@@ -1234,13 +1291,16 @@ function renderAdmin(main) {
     ['new', 'not recorded yet', count('new')],
   ].filter(([st, , n]) => !st || n || st === F.status || ['passed', 'failed'].includes(st));
   const creators = [...new Set(tests.map(t => t.created_by || ''))].sort();
-  main.innerHTML = `<div class="page-head"><h1>Admin overview</h1>
+  const multi = S.admin.compartments.length > 1;  // a superadmin: every compartment
+  if (!multi) F.comp = '';
+  main.innerHTML = `<div class="page-head"><h1>Admin overview <span class="comp-chip">${multi ? 'All compartments' : esc(S.admin.compartment)}</span></h1>
       <span class="muted">${plural(tests.reduce((n, t) => n + t.runs, 0), 'run')} in total${active.length ? ` · now: ${active.map(a => `<b>${esc(a.kind)}</b> of <span class="mono">${esc(a.case_id)}</span> by ${esc(a.user || '–')}`).join(', ')}` : ''}
       · <button class="btn small" data-act="adm-refresh">Refresh</button></span></div>
     <div class="status-bar" role="group" aria-label="Filter test cases by status">${filters.map(([st, label, n]) =>
       `<button class="${st}" data-act="adm-status" data-status="${st}" aria-pressed="${F.status === st}"><b>${n}</b>${label}</button>`).join('')}</div>
-    <h2 class="adm-h">All test cases</h2>
+    <h2 class="adm-h">All test cases${multi ? '' : ` in ${esc(S.admin.compartment)}`}</h2>
     <div class="adm-filters">
+      ${multi ? `<label>Compartment <select id="af-comp"><option value="">All</option>${S.admin.compartments.map(c => `<option>${esc(c)}</option>`).join('')}</select></label>` : ''}
       <label>Created by <select id="af-user"><option value="">Everyone</option>${creators.map(c => `<option value="${esc(c)}">${c ? esc(c) : '(before sign-in)'}</option>`).join('')}</select></label>
       <label>Status <select id="af-status"><option value="">Any</option>${Object.entries(STATUS_LABEL).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></label>
       <input id="af-q" type="search" placeholder="Search ID, title or file" value="${esc(F.q)}" aria-label="Search test cases">
@@ -1251,13 +1311,15 @@ function renderAdmin(main) {
       <tbody id="af-body"></tbody></table></div>
     <h2 class="adm-h">People</h2>
     <div class="card table-wrap"><table class="grid">
-      <thead><tr><th>User</th><th>Role</th><th>Test cases created</th><th>Recordings</th><th>Runs started</th><th>Last active</th></tr></thead>
+      <thead><tr><th>User</th><th>Role</th>${multi ? '<th>Compartment</th>' : ''}<th>Test cases created</th><th>Recordings</th><th>Runs started</th><th>Last active</th></tr></thead>
       <tbody>${users.map(u => `<tr>
         <td><button class="link-btn" data-act="adm-user" data-user="${esc(u.user)}" title="Show the test cases ${esc(u.user)} created">${esc(u.user)}</button></td>
-        <td>${u.role === 'admin' ? '<span class="badge recorded">admin</span>' : 'user'}</td>
+        <td>${u.role === 'user' ? 'user' : `<span class="badge recorded">${esc(u.role)}</span>`}</td>
+        ${multi ? `<td>${u.compartment ? esc(u.compartment) : '<span class="faint">all</span>'}</td>` : ''}
         <td class="num">${u.tests}</td><td class="num">${u.recordings}</td><td class="num">${u.runs}</td>
         <td class="when">${u.last_seen ? esc(fmtDate(u.last_seen)) : '<span class="faint">never</span>'}</td></tr>`).join('')}</tbody></table></div>`;
   $('#af-user').value = F.user;
+  if (multi) { $('#af-comp').value = F.comp; $('#af-comp').onchange = e => { F.comp = e.target.value; renderAdminTests(); }; }
   $('#af-status').value = F.status;
   $('#af-user').onchange = e => { F.user = e.target.value; renderAdminTests(); };
   $('#af-status').onchange = e => { F.status = e.target.value; syncStatusBar(); renderAdminTests(); };
@@ -1272,12 +1334,13 @@ function syncStatusBar() {
 function renderAdminTests() {
   const F = S.adminFilter;
   const q = F.q.trim().toLowerCase();
-  const rows = S.admin.tests.filter(t => (!F.user || (t.created_by || '') === F.user) && (!F.status || t.view === F.status)
+  const rows = S.admin.tests.filter(t => (!F.comp || t.compartment === F.comp)
+    && (!F.user || (t.created_by || '') === F.user) && (!F.status || t.view === F.status)
     && (!q || `${t.case_id} ${t.title} ${t.filename}`.toLowerCase().includes(q)));
   $('#af-count').textContent = `${rows.length} of ${S.admin.tests.length}`;
   $('#af-body').innerHTML = rows.length ? rows.map(t => `<tr>
       <td><button class="link-btn mono" data-act="open-case" data-suite="${esc(t.suite_id)}" data-case="${esc(t.case_id)}">${esc(t.case_id)}</button><div>${esc(t.title)}</div>
-        <div class="faint">${t.source === 'recording' ? 'Recorded without Excel' : esc(t.filename)} · ${plural(t.steps, 'step')}</div></td>
+        <div class="faint">${S.admin.compartments.length > 1 ? `<span class="comp-chip">${esc(t.compartment)}</span> ` : ''}${t.source === 'recording' ? 'Recorded without Excel' : esc(t.filename)} · ${plural(t.steps, 'step')}</div></td>
       <td>${t.created_by ? esc(t.created_by) : '<span class="faint">before sign-in</span>'}<div class="faint">${esc(fmtDate(t.created_at))}</div></td>
       <td>${t.recorded_at ? `${esc(t.recorded_by || '–')}<div class="faint">${esc(fmtDate(t.recorded_at))}${t.recording_warnings ? ` · ${plural(t.recording_warnings, 'warning')}` : ''}</div>` : '<span class="faint">–</span>'}</td>
       <td>${t.runs ? `${t.runs}<div class="faint">${t.passed} passed · ${t.failed} failed${t.needs_data ? ` · ${t.needs_data} needed new data` : ''}</div>` : '<span class="faint">0</span>'}</td>
@@ -1330,6 +1393,7 @@ const ACTS = {
   'act-refresh': showActivity,
   'act-more': () => { S.actLimit += 200; renderActivityRows(); },
   'adm-refresh': showAdmin,
+  'comp': el => { if (el.dataset.comp !== S.compartment && !S.session) switchCompartment(el.dataset.comp); },
   'adm-status': el => { S.adminFilter.status = S.adminFilter.status === el.dataset.status ? '' : el.dataset.status;
     $('#af-status').value = S.adminFilter.status; syncStatusBar(); renderAdminTests(); },
   'adm-user': el => { S.adminFilter.user = el.dataset.user; $('#af-user').value = el.dataset.user; renderAdminTests();
@@ -1348,6 +1412,11 @@ document.addEventListener('click', e => {
 });
 
 document.addEventListener('keydown', e => {
+  const typing = e.target.closest && e.target.closest('input, textarea, select, [contenteditable="true"]');
+  if (e.key === '[' && !typing && !e.ctrlKey && !e.metaKey && !e.altKey && !$('#btn-side').hidden && !$('dialog[open]')) {
+    e.preventDefault();
+    toggleSidebar();
+  }
   if (e.key === 'Escape') $$('details.menu[open]').forEach(d => { d.open = false; $('summary', d).focus(); });
   const tab = e.target.closest && e.target.closest('[role="tab"]');
   if (tab && ['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(e.key)) {
@@ -1399,6 +1468,8 @@ window.addEventListener('unhandledrejection', e => reportError(e.reason && e.rea
   $('#btn-new-rec').onclick = showNewForm;
   $('#btn-activity').onclick = showActivity;
   $('#btn-admin').onclick = showAdmin;
+  $('#btn-side').onclick = toggleSidebar;
+  setSidebar(localStorage.getItem('studio.sidebar') !== 'closed', false);
   $('#btn-logout').onclick = logout;
   $('#btn-help').onclick = () => { Object.assign(S, { help: true, activity: null, admin: null, newForm: false }); renderMain(); };
   $('#case-filter').oninput = e => { S.caseFilter = e.target.value; renderCaseList(); };
@@ -1410,7 +1481,19 @@ window.addEventListener('unhandledrejection', e => reportError(e.reason && e.rea
   const me = await api('/api/me');
   S.user = me.user;
   S.isAdmin = me.admin;
-  if (me.login) { $('#who-name').textContent = me.user; $('#btn-logout').hidden = false; }
+  S.role = me.role || 'user';
+  S.compartments = me.compartments || [];
+  const saved = localStorage.getItem('studio.compartment');
+  S.compartment = isSuper() ? (S.compartments.includes(saved) ? saved : S.compartments[0] || '') : (me.compartment || '');
+  renderCompSwitch();
+  if (me.login) {
+    $('#who-name').textContent = me.user;
+    $('#btn-logout').hidden = false;
+    const comp = $('#who-comp');
+    comp.textContent = isSuper() ? 'superadmin' : me.compartment || '';
+    comp.title = isSuper() ? 'Sees every compartment' : `${me.compartment} compartment${me.admin ? ' · admin' : ''}`;
+    comp.hidden = !comp.textContent;
+  }
   if (me.admin) $('#btn-admin').hidden = false;
   S.config = await api('/api/config').catch(() => S.config);
   await loadCases();

@@ -50,6 +50,12 @@ TRACE = os.environ.get("STUDIO_TRACE", "failures").strip().lower()
 LOGIN = os.environ.get("STUDIO_LOGIN", "on").strip().lower() != "off"
 USERS_FILE = DATA_DIR / "users.json"
 SESSION_HOURS = float(os.environ.get("STUDIO_SESSION_HOURS", "12"))
+# Compartments keep teams' test cases apart: a user and a compartment admin see only their own
+# compartment; a superadmin sees them all. The first one is where everything made before
+# compartments existed belongs (users and test cases without one).
+COMPARTMENTS = tuple(c.strip().upper() for c in os.environ.get("STUDIO_COMPARTMENTS", "SCM,HCM").split(",")
+                     if c.strip()) or ("SCM",)
+DEFAULT_COMPARTMENT = COMPARTMENTS[0]
 # Signs the login cookie. Set it for a fixed value; otherwise one is generated into data/secret_key.
 SECRET_KEY = os.environ.get("STUDIO_SECRET_KEY", "")
 # Reverse proxies whose X-Forwarded-For / -Proto headers are believed (comma separated, or "*").

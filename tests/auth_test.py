@@ -5,8 +5,9 @@ Uses port 8766 and its own data folder. Checks: everything but the sign-in page 
 wrong passwords and lockout; who did what lands on the suite and in the audit log; requests
 from another site, unsafe IDs and oversized uploads are refused; a password change ends
 sessions and signing out revokes the cookie; each user sees only their own test cases, runs,
-screenshots, sessions, activity and issue logs, while an admin sees everyone's; the live view's
-WebSocket needs a user and relays to the VNC port.
+screenshots, sessions, activity and issue logs, while an admin sees everyone's in their compartment;
+compartments keep SCM and HCM apart (users, admins, activity, sessions, issue logs) and only a
+superadmin sees both; the live view's WebSocket needs a user and relays to the VNC port.
 """
 import asyncio
 import http.cookiejar
@@ -245,8 +246,8 @@ def main():
     check(adm.call("GET", f"/artifacts/runs/{run_id}/screenshots/s1.png")[0] == 200, "admin sees user01's screenshot")
     st, _, res = adm.call("GET", "/api/issue-log")
     names = zipfile.ZipFile(io.BytesIO(res)).namelist() if st == 200 else []
-    check(any(run_id in n for n in names) and any(n.endswith("app.log") for n in names),
-          "admin's issue-log export: everyone's runs and the studio log")
+    check(any(run_id in n for n in names) and not any(n.endswith("app.log") for n in names),
+          "admin's issue-log export: everyone's runs in SCM, not the studio log (it covers every compartment)")
     check(adm.call("DELETE", case_a)[0] == 200, "admin deletes user01's test")
     entries = json.loads(adm.call("GET", "/api/audit")[2])
     acts = [(e["user"], e["action"]) for e in entries]
@@ -257,6 +258,125 @@ def main():
     check(deleted["created_by"] == "user01" and deleted["case_id"] == "TS_AUTH1", "delete entry names case and creator")
     check(all("password" not in json.dumps(e).lower() or e["action"].startswith("login") for e in entries)
           and pw1 not in audit.AUDIT_LOG.read_text(), "no password in the audit log")
+
+    print("compartments")
+    super_pw = next((ln.split()[1] for ln in first.read_text().splitlines() if ln.startswith("superadmin ")), "")
+    check(users.is_superadmin("superadmin") and users.compartment_of("superadmin") is None
+          and users.compartment_of("user01") == "SCM" and users.compartment_of("admin") == "SCM",
+          "first start: users and admin in SCM, a superadmin in none")
+    hcm_pw = users.set_password("hcm01", "hcm-pass-1", create=True, compartment="HCM")
+    hadm_pw = users.set_password("hcm.admin", "hcm-admin-1", create=True, role="admin", compartment="HCM")
+    h, hadm, sup = Client(), Client(), Client()
+    for cl, name, pw in ((h, "hcm01", hcm_pw), (hadm, "hcm.admin", hadm_pw), (sup, "superadmin", super_pw)):
+        check(cl.call("POST", "/api/login", {"username": name, "password": pw})[0] == 200, f"{name} signs in")
+    me_h, me_s = json.loads(h.call("GET", "/api/me")[2]), json.loads(sup.call("GET", "/api/me")[2])
+    check(me_h["compartment"] == "HCM" and me_h["compartments"] == ["HCM"] and me_h["role"] == "user",
+          "/api/me: hcm01 is a user in HCM")
+    check(me_s["role"] == "superadmin" and me_s["compartment"] is None and me_s["compartments"] == ["SCM", "HCM"],
+          "/api/me: superadmin sees every compartment")
+    st, _, res = h.call("POST", "/api/freeform", {"title": "HCM test", "url": "https://example.com", "compartment": "SCM"})
+    hfree = json.loads(res)
+    case_h = f"/api/suites/{hfree['suite_id']}/cases/{hfree['case_id']}"
+    check(st == 200 and json.loads(h.call("GET", case_h)[2])["suite"]["compartment"] == "HCM",
+          "hcm01's new test is in HCM, whatever compartment the request names")
+    body, ctype = multipart("Hcm.xlsx", workbook("TS_HCM1"))
+    st, _, res = h.call("POST", "/api/suites?compartment=SCM", raw=body, ctype=ctype)
+    hup = json.loads(res)
+    check(st == 200 and storage.load_suite(hup["suite_id"])["compartment"] == "HCM", "hcm01's upload is in HCM")
+    hrun = storage.new_id("run")
+    storage.save_run({"id": hrun, "suite_id": hfree["suite_id"], "case_id": hfree["case_id"], "title": "HCM test",
+                      "started_at": storage.now_iso(), "status": "failed", "run_by": "hcm01", "steps": []})
+    (storage.run_dir(hrun) / "screenshots").mkdir(parents=True)
+    (storage.run_dir(hrun) / "screenshots" / "s1.png").write_bytes(b"\x89PNG hcm")
+    srun = storage.new_id("run")
+    storage.save_run({"id": srun, "suite_id": free["suite_id"], "case_id": free["case_id"], "title": "By two",
+                      "started_at": storage.now_iso(), "status": "failed", "run_by": "user02", "steps": []})
+    # A suite from before compartments existed, with no owner: SCM's.
+    legacy = {"id": storage.new_id("suite"), "filename": "Old.xlsx", "uploaded_at": storage.now_iso(),
+              "warnings": [], "cases": [{"id": "TS_OLD", "title": "Old", "steps": []}]}
+    storage.save_suite(legacy)
+    check(storage.migrate_compartments() == [legacy["id"]] and storage.load_suite(legacy["id"])["compartment"] == "SCM"
+          and storage.migrate_compartments() == [], "a suite from before compartments goes to SCM, once")
+
+    hcm_ids = {hfree["case_id"], "TS_HCM1"}
+    check(ids(h) == hcm_ids, "hcm01's case list: their own HCM tests")
+    check(ids(hadm) == hcm_ids, "HCM admin's case list: HCM's tests only")
+    check(ids(adm) == {free["case_id"], "TS_OLD"}, "SCM admin's case list: SCM's tests only, the old one included")
+    check(ids(sup) == hcm_ids | {free["case_id"], "TS_OLD"}, "superadmin's case list: every compartment")
+    check({c["case_id"] for c in json.loads(sup.call("GET", "/api/cases?compartment=HCM")[2])} == hcm_ids,
+          "superadmin narrows the list to HCM")
+    for who, cl, path in [("SCM admin", adm, case_h), ("SCM admin", adm, f"/api/runs/{hrun}"),
+                          ("SCM admin", adm, f"/artifacts/runs/{hrun}/screenshots/s1.png"),
+                          ("SCM admin", adm, f"/api/runs/{hrun}/issue-log"),
+                          ("user01", a, case_h),
+                          ("HCM admin", hadm, f"/api/suites/{free['suite_id']}/cases/{free['case_id']}"),
+                          ("HCM admin", hadm, f"/api/runs/{srun}"), ("HCM user", h, f"/api/runs/{srun}")]:
+        check(cl.call("GET", path)[0] == 404, f"{who} gets 404 for the other compartment's {path}")
+    check(adm.call("DELETE", case_h)[0] == 404, "SCM admin cannot delete an HCM test")
+    check(hadm.call("GET", case_h)[0] == 200 and sup.call("GET", case_h)[0] == 200
+          and sup.call("GET", f"/artifacts/runs/{srun}/screenshots/x.png")[0] == 404
+          and sup.call("GET", f"/artifacts/runs/{hrun}/screenshots/s1.png")[0] == 200,
+          "HCM admin and superadmin open the HCM test and its screenshot")
+
+    ov_s, ov_h = json.loads(adm.call("GET", "/api/admin/overview")[2]), json.loads(hadm.call("GET", "/api/admin/overview")[2])
+    check({t["compartment"] for t in ov_s["tests"]} == {"SCM"} and {u["user"] for u in ov_s["users"]}
+          == {f"user{i:02d}" for i in range(1, 11)} | {"admin"} and ov_s["compartment"] == "SCM",
+          "SCM admin's overview: SCM's tests and people, no HCM users or superadmin")
+    check({t["case_id"] for t in ov_h["tests"]} == hcm_ids and {u["user"] for u in ov_h["users"]} == {"hcm01", "hcm.admin"}
+          and next(t for t in ov_h["tests"] if t["case_id"] == hfree["case_id"])["runs"] == 1,
+          "HCM admin's overview: HCM's tests, runs and people only")
+    st, _, res = sup.call("GET", "/api/admin/overview")
+    ov_all = json.loads(res)
+    check(st == 200 and {t["compartment"] for t in ov_all["tests"]} == {"SCM", "HCM"}
+          and {"superadmin", "hcm01", "user01"} <= {u["user"] for u in ov_all["users"]} and ov_all["compartments"] == ["SCM", "HCM"],
+          "superadmin's overview: both compartments and everyone")
+    check(h.call("GET", "/api/admin/overview")[0] == 403, "an HCM user cannot open the admin overview")
+
+    acts_h = json.loads(hadm.call("GET", "/api/audit")[2])
+    acts_s = json.loads(adm.call("GET", "/api/audit")[2])
+    check(("hcm01", "create_test") in [(e["user"], e["action"]) for e in acts_h]
+          and not any(e["user"] in ("user01", "user02", "admin", "superadmin") for e in acts_h),
+          "HCM admin's activity: HCM's people, nobody of SCM, no superadmin sign-in")
+    check(not any(e["user"].startswith("hcm") or e["user"] == "superadmin" for e in acts_s)
+          and ("user02", "create_test") in [(e["user"], e["action"]) for e in acts_s],
+          "SCM admin's activity: SCM's people only")
+    check({e["user"] for e in json.loads(sup.call("GET", "/api/audit")[2])} >= {"hcm01", "user02", "superadmin"},
+          "superadmin's activity: everyone")
+
+    zips = {}
+    for who, cl in (("hadm", hadm), ("adm", adm), ("sup", sup)):
+        st, _, res = cl.call("GET", "/api/issue-log?include_passed=true")
+        zips[who] = zipfile.ZipFile(io.BytesIO(res)).namelist() if st == 200 else []
+    check(any(hrun in n for n in zips["hadm"]) and not any(srun in n or n.endswith("app.log") for n in zips["hadm"]),
+          "HCM admin's issue-log export: HCM's runs only, no studio log")
+    check(any(srun in n for n in zips["adm"]) and not any(hrun in n for n in zips["adm"]),
+          "SCM admin's issue-log export: no HCM run")
+    check(any(srun in n for n in zips["sup"]) and any(hrun in n for n in zips["sup"])
+          and any(n.endswith("app.log") for n in zips["sup"]), "superadmin's issue-log export: everything, with the studio log")
+
+    # hcm01 records: an SCM user and admin do not see it at all; the HCM admin can stop it.
+    hs = events.Session(kind="record", suite_id=hfree["suite_id"], case_id=hfree["case_id"], user="hcm01")
+    events.sessions._sessions[hs.id] = hs
+    check(not json.loads(a.call("GET", "/api/status")[2])["others"]
+          and not json.loads(adm.call("GET", "/api/status")[2])["others"]
+          and not json.loads(adm.call("GET", "/api/admin/overview")[2])["active"],
+          "an HCM session is not shown in SCM")
+    check(adm.call("POST", f"/api/sessions/{hs.id}/stop")[0] == 404 and adm.call("GET", f"/api/sessions/{hs.id}/events")[0] == 404,
+          "SCM admin cannot stop or watch an HCM session")
+    theirs = json.loads(hadm.call("GET", "/api/status")[2])["others"]
+    check(theirs and theirs[0].get("case_id") == hfree["case_id"], "HCM admin sees which HCM test is being recorded")
+    check(sup.call("POST", f"/api/sessions/{hs.id}/stop")[0] == 200 and hs.stop_event.is_set(), "superadmin stops it")
+    hs.status = "stopped"
+
+    st, _, res = sup.call("POST", "/api/freeform", {"title": "By super", "url": "https://example.com", "compartment": "hcm"})
+    check(st == 200 and storage.load_suite(json.loads(res)["suite_id"])["compartment"] == "HCM",
+          "superadmin creates a test in the compartment they choose")
+    check(sup.call("POST", "/api/freeform", {"url": "https://example.com", "compartment": "FIN"})[0] == 400,
+          "an unknown compartment is refused")
+    users.move("hcm01", "SCM")
+    check(h.call("GET", case_h)[0] == 404 and ids(h) == set(),
+          "a user moved to SCM no longer sees the tests they made in HCM; those stay HCM's")
+    check(users.migrate() == [] and "compartment" not in users.get("superadmin"), "users migration: nothing left to do")
 
     print("refused requests")
     st, _, _ = a.call("POST", "/api/freeform", {"url": "https://example.com"}, headers={"Origin": "https://evil.example"})

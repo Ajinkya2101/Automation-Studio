@@ -3,8 +3,8 @@
 Record a person performing a test once, then replay it automatically as often as needed,
 with a log line per action, a screenshot per step and the results written back to Excel.
 
-How it works under the hood (architecture, recording, replay, locators, API, procedures):
-[docs/Automation_Studio_Technical_Description.pdf](docs/Automation_Studio_Technical_Description.pdf)
+How it works under the hood (architecture, recording, replay, locators, API, deployment):
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 
 A test starts either from an Excel test script (upload it) or from nothing (**Record without
 Excel**). `samples/Outlook_Email.xlsx` (TS_OUT001) is a sample script for **Outlook on the web**;
@@ -96,16 +96,18 @@ cat data/initial_passwords.txt                # hand out, then: rm data/initial_
 
 ### Users
 
-Ten users (`user01`..`user10`) and an `admin` are created on the first start, each with a short
-password such as `mint27`. Manage them with
+Ten users (`user01`..`user10`), an `admin` and a `superadmin` are created on the first start, each
+with a short password such as `mint27`. Manage them with
 `docker compose exec studio python -m app.users <command>` (or `.venv\Scripts\python -m app.users`
 without Docker):
 
 | Command | Does |
 |---|---|
 | `list` | Lists the users |
-| `add <name> [password]` | Adds a user (lowercase letters, digits, `.`, `_`, `-`); generates a password when none is given |
-| `add-admin <name> [password]` | Adds an admin |
+| `add <name> [password] [-c HCM]` | Adds a user (lowercase letters, digits, `.`, `_`, `-`) to a compartment (default SCM); generates a password when none is given |
+| `add-admin <name> [password] -c HCM` | Adds an admin of that compartment |
+| `add-superadmin <name> [password]` | Adds a superadmin, who sees every compartment |
+| `move <name> <compartment>` | Moves a user to another compartment. The test cases they made stay where they are |
 | `passwd <name> [password]` | Sets a new password. That user's open sessions end |
 | `remove <name>` | Removes a user. Their open sessions end |
 
@@ -113,9 +115,26 @@ Only salted PBKDF2 hashes are stored (`data/users.json`). A sign-in lasts 12 hou
 (`STUDIO_SESSION_HOURS`). Five wrong passwords for one username lock it for 15 minutes.
 Signing out ends the session on the server too, so a copied cookie stops working.
 
+### Compartments
+
+Compartments keep teams apart: **SCM** and **HCM** (set others with `STUDIO_COMPARTMENTS=SCM,HCM,...`).
+Every user and every test case belongs to one. Users and test cases made before compartments existed
+are put in the first one, SCM, when the studio starts.
+
+| Role | Sees |
+|---|---|
+| user | Their own test cases, runs and activity, in their compartment |
+| admin | Every test case, run, user, session and activity entry of their compartment; nothing of another |
+| superadmin | Everything in every compartment, and the studio's own log in the issue-log export |
+
+A test case goes into its creator's compartment. A superadmin picks the compartment at the top of the
+test case list; that is where their uploads and new recordings go. Users of different compartments still
+share the studio's browsers (`STUDIO_SCREENS`, `STUDIO_MAX_SESSIONS`), but never see each other's
+names, tests or sessions.
+
 ### Admin screen
 
-An admin also has **Admin** in the top bar: every test case by everyone with who created and recorded
+An admin also has **Admin** in the top bar: every test case of their compartment by everyone with who created and recorded
 it, its runs, its last run and its status (not recorded, recorded, passed, failed, stopped), with
 filters by creator, status and text; and a table of what each user has created, recorded and run, and
 when they were last active. Click a test case to open it.
@@ -124,8 +143,12 @@ when they were last active. Click a test case to open it.
 
 Each test case belongs to the user who uploaded or created it. A user sees, opens, records, runs,
 deletes and exports only their own test cases, with their runs, screenshots and live logs; other users'
-test cases are not shown at all. An admin sees and can act on everyone's. Test cases created before
-sign-ins existed have no owner, so only an admin sees them.
+test cases are not shown at all. An admin sees and can act on everyone's in their compartment, a superadmin
+on everyone's in all. Test cases created before sign-ins existed have no owner, so only SCM's admins and the
+superadmin see them.
+
+The test case list on the left folds away with the button at the far left of the top bar (or the `[` key),
+giving the page the whole width. The dashboard remembers the choice.
 
 ### Who did what
 
@@ -135,7 +158,7 @@ bar lists every sign-in, failed sign-in, upload, new test, sign-in session, reco
 deletion and issue-log export with the user, time and IP address, newest first. It is read from
 `data/logs/audit.jsonl`, which is only appended to. Changed run data is listed by name only, never
 by value.
-A user's Activity shows their own entries; an admin's shows everyone's.
+A user's Activity shows their own entries; an admin's shows their compartment's; a superadmin's everyone's.
 
 Users sign in, record and run at the same time, each in a browser of their own. A user has one
 sign-in, recording or run in progress at a time. A test case being recorded cannot be run or

@@ -139,8 +139,9 @@ class SessionManager:
             return (f"{case_id} has a {_NAMES[same.kind]} in progress, started by {same.user or 'someone else'}. "
                     "A test case cannot be run or recorded while it is being recorded, or recorded while it runs.")
         if len(running) >= self._limit:
-            return (f"The studio is already running {len(running)} browsers, its limit "
-                    f"(started by {', '.join(sorted({s.user or '-' for s in running}))}). Try again when one finishes.")
+            # Nobody is named: the browsers can belong to other compartments' users.
+            return (f"The studio is already running {len(running)} browsers, its limit. "
+                    "Try again when one finishes.")
         if shown and self._screens and len({s.screen for s in running} - {None}) >= len(self._screens):
             return (f"All {len(self._screens)} live screens are in use. Try again when one finishes, "
                     "or untick 'Show browser' to run in the background.")

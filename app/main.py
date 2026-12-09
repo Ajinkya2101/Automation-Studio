@@ -17,8 +17,8 @@ from pydantic import BaseModel
 from . import audit, auth, diagnostics, results, storage, users
 from .actions import NO_START_URL, SHORT_VALUE, _bounded, case_target
 from .browser import signed_in_at
-from .config import (BIND_HOST, DATA_DIR, IN_CONTAINER, LIVE_VIEW_URL, LOGIN, MAX_UPLOAD_MB, NOVNC_DIR,
-                     SAMPLE_WORKBOOK, SESSION_HOURS, STATIC_DIR)
+from .config import (BIND_HOST, COMPARTMENTS, DATA_DIR, IN_CONTAINER, LIVE_VIEW_URL, LOGIN, MAX_UPLOAD_MB,
+                     NOVNC_DIR, SAMPLE_WORKBOOK, SESSION_HOURS, STATIC_DIR)
 from .events import BusyError, sessions
 from .excel_io import WorkbookError, build_workbook, parse_workbook
 from .recorder import record_session, signin_session
@@ -33,6 +33,12 @@ if not LOGIN and BIND_HOST not in ("127.0.0.1", "localhost", "::1"):
 if LOGIN and (_initial := users.ensure_users()):
     log.warning("Created 10 dashboard users; their passwords are in %s", _initial)
     print(f"  Created 10 dashboard users. Their passwords are in {_initial}", flush=True)
+# Users and test cases made before compartments existed belong to the first compartment.
+if _moved := users.migrate():
+    log.warning("Put %d user(s) made before compartments existed in %s: %s", len(_moved), COMPARTMENTS[0],
+                ", ".join(_moved))
+if _moved := storage.migrate_compartments():
+    log.warning("Put %d test suite(s) made before compartments existed in %s", len(_moved), COMPARTMENTS[0])
 
 # No /docs or /openapi.json: the API is for the dashboard only.
 app = FastAPI(title="Automation Studio (Prototype)", docs_url=None, redoc_url=None, openapi_url=None)
@@ -65,6 +71,12 @@ def _ip(conn) -> str:
 async def require_login(request: Request, call_next):
     """Everything except the sign-in page and the health check needs a signed-in user."""
     request.state.user = auth.user_from_token(request.cookies.get(auth.COOKIE)) if LOGIN else "local"
+    # Read once per request: every check below scopes by them. Without sign-in (tests on 127.0.0.1
+    # only) the one local user sees everything.
+    account = users.get(request.state.user) if LOGIN and request.state.user else None
+    request.state.role = (account or {}).get("role") or "user" if LOGIN else "superadmin"
+    request.state.compartment = (None if request.state.role == "superadmin"
+                                 else users.compartment_of(request.state.user, account or {}))
     path = request.url.path
     if request.method not in ("GET", "HEAD", "OPTIONS") and not _same_origin(request.headers):
         return JSONResponse({"detail": "Request from another site refused."}, status_code=403)
@@ -129,6 +141,7 @@ class RunRequest(BaseModel):
 class FreeformRequest(BaseModel):
     title: str = ""
     url: str = ""
+    compartment: str = ""  # a superadmin's choice; everyone else's tests go to their own compartment
 
 
 class LoginRequest(BaseModel):
@@ -136,9 +149,42 @@ class LoginRequest(BaseModel):
     password: str = ""
 
 
+def _is_admin(request: Request) -> bool:
+    """An admin of a compartment or a superadmin."""
+    return request.state.role in ("admin", "superadmin")
+
+
+def _is_super(request: Request) -> bool:
+    return request.state.role == "superadmin"
+
+
+def _compartment(request: Request) -> str | None:
+    """The user's compartment; None for a superadmin, who sees every compartment."""
+    return request.state.compartment
+
+
+def _in_compartment(request: Request, compartment: str | None) -> bool:
+    mine = _compartment(request)
+    return mine is None or compartment == mine
+
+
 def _can_see(request: Request, suite: dict | None) -> bool:
-    """A test case belongs to whoever created it; an admin sees everyone's."""
-    return _is_admin(request) or bool(suite and suite.get("created_by") == _user(request))
+    """A test case belongs to whoever created it and to their compartment. An admin sees everyone's
+    in their compartment and nothing of any other; a superadmin sees everything."""
+    if not suite or not _in_compartment(request, storage.compartment(suite)):
+        return False
+    return _is_admin(request) or suite.get("created_by") == _user(request)
+
+
+def _new_test_compartment(request: Request, wanted: str) -> str:
+    """Where a new test case goes: the user's compartment, or for a superadmin the one they chose."""
+    mine = _compartment(request)
+    if mine:
+        return mine
+    try:
+        return users.check_compartment(wanted or None)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
 
 
 def _suite_case(request: Request, suite_id: str, case_id: str) -> tuple[dict, dict]:
@@ -170,9 +216,23 @@ def _load_run(request: Request, run_id: str) -> dict:
     return run
 
 
+def _session_suite(s) -> dict | None:
+    return storage.load_suite(s.suite_id) if storage.safe_id(s.suite_id or "") else None
+
+
+def _session_compartment(s) -> str | None:
+    suite = _session_suite(s)
+    return storage.compartment(suite) if suite else users.compartment_of(s.user)
+
+
+def _may_act(request: Request, s) -> bool:
+    """Their own session, or as an admin one on a test case they can see."""
+    return s.user == _user(request) or (_is_admin(request) and _can_see(request, _session_suite(s)))
+
+
 def _session(request: Request, session_id: str):
     s = sessions.get(session_id)
-    if not s or not (_is_admin(request) or s.user == _user(request)):
+    if not s or not _may_act(request, s):
         raise HTTPException(404, "Session not found")
     return s
 
@@ -180,7 +240,7 @@ def _session(request: Request, session_id: str):
 def _session_info(request: Request, s) -> dict:
     """Someone else's session shows only what kind it is and who started it."""
     info = s.info()
-    if _is_admin(request) or s.user == _user(request):
+    if _may_act(request, s):
         return info
     return {k: info[k] for k in ("id", "kind", "status", "user", "started_at")}
 
@@ -234,30 +294,32 @@ def logout(request: Request):
 
 @app.get("/api/me")
 def me(request: Request):
-    return {"user": _user(request), "login": LOGIN, "admin": _is_admin(request)}
-
-
-def _is_admin(request: Request) -> bool:
-    return not LOGIN or users.is_admin(_user(request))
+    return {"user": _user(request), "login": LOGIN, "admin": _is_admin(request), "role": request.state.role,
+            "compartment": _compartment(request),
+            "compartments": list(COMPARTMENTS) if _is_super(request) else [_compartment(request)]}
 
 
 @app.get("/api/admin/overview")
 def admin_overview(request: Request):
-    """Admin screen: every test case with who made it and how it stands, and what each user has done."""
+    """Admin screen: every test case with who made it and how it stands, and what each user has done.
+    An admin sees their compartment's, a superadmin every compartment's."""
     if not _is_admin(request):
         raise HTTPException(403, "Only an admin can open this.")
+    suites = [s for s in storage.list_suites() if _can_see(request, s)]
+    shown = {(s["id"], c["id"]) for s in suites for c in s["cases"]}
     runs_by_case: dict[tuple, list] = {}
-    all_runs = storage.list_runs()  # newest first
+    all_runs = [r for r in storage.list_runs() if (r["suite_id"], r["case_id"]) in shown]  # newest first
     for r in all_runs:
         runs_by_case.setdefault((r["suite_id"], r["case_id"]), []).append(r)
     tests = []
-    for suite in storage.list_suites():
+    for suite in suites:
         for c in suite["cases"]:
             rec = storage.load_recording(suite["id"], c["id"])
             runs = runs_by_case.get((suite["id"], c["id"]), [])
             last = runs[0] if runs else None
             tests.append({
                 "suite_id": suite["id"], "case_id": c["id"], "title": c["title"],
+                "compartment": storage.compartment(suite),
                 "source": "recording" if suite.get("source") == "recording" else "excel",
                 "filename": suite["filename"], "created_by": suite.get("created_by"),
                 "created_at": suite["uploaded_at"], "steps": len(c["steps"]),
@@ -276,22 +338,37 @@ def admin_overview(request: Request):
         if e.get("action") not in ("login_failed", "login_locked"):
             last_seen.setdefault(e.get("user"), e.get("ts"))
     people = [{
-        "user": name, "role": u.get("role", "user"),
+        "user": name, "role": u.get("role", "user"), "compartment": users.compartment_of(name, u),
         "tests": sum(t["created_by"] == name for t in tests),
         "recordings": sum(t["recorded_by"] == name for t in tests),
         "runs": sum(r.get("run_by") == name for r in all_runs),
         "last_seen": last_seen.get(name),
-    } for name, u in sorted(users.load().items())]
-    return {"tests": tests, "users": people, "active": [s.info() for s in sessions.running()]}
+    } for name, u in sorted(users.load().items())
+        # A compartment admin sees the people of their compartment, not the superadmins.
+        if _is_super(request) or (u.get("role") != "superadmin"
+                                  and users.compartment_of(name, u) == _compartment(request))]
+    return {"tests": tests, "users": people, "compartment": _compartment(request),
+            "compartments": list(COMPARTMENTS) if _is_super(request) else [_compartment(request)],
+            "active": [s.info() for s in sessions.running() if _can_see(request, _session_suite(s))]}
 
 
 @app.get("/api/audit")
 def audit_log(request: Request, limit: int = 500):
-    """Who did what, newest first. A user sees their own entries, an admin everyone's."""
-    entries = audit.recent(max(1, min(limit, 5000)) if _is_admin(request) else 20000)
+    """Who did what, newest first. A user sees their own entries, an admin their compartment's, a
+    superadmin everyone's."""
+    limit = max(1, min(limit, 5000))
+    if _is_super(request):
+        return audit.recent(limit)
     if not _is_admin(request):
-        entries = [e for e in entries if e.get("user") == _user(request)][:max(1, min(limit, 5000))]
-    return entries
+        return [e for e in audit.recent(20000) if e.get("user") == _user(request)][:limit]
+    # An entry belongs to the compartment of its test case (as written in it, or the suite's while it
+    # exists), otherwise to its user's: superadmins and unknown usernames belong to none.
+    user_comp = {n: users.compartment_of(n, u) for n, u in users.load().items()}
+    suite_comp = {s["id"]: storage.compartment(s) for s in storage.list_suites()}
+    mine = _compartment(request)
+    return [e for e in audit.recent(20000)
+            if (e.get("compartment") or suite_comp.get(e.get("suite_id")) or user_comp.get(e.get("user"))) == mine
+            ][:limit]
 
 
 @app.get("/api/health")
@@ -303,7 +380,9 @@ def health():
 def status(request: Request):
     """The user's own session in progress, and what everyone else is doing meanwhile."""
     s = sessions.active(_user(request))
-    others = [_session_info(request, o) for o in sessions.running() if o is not s]
+    # Other compartments' sessions are not shown, nor who started them.
+    others = [_session_info(request, o) for o in sessions.running()
+              if o is not s and _in_compartment(request, _session_compartment(o))]
     return {"active": s.info() if s else None, "others": others}
 
 
@@ -318,20 +397,21 @@ def sample():
 
 
 @app.get("/api/cases")
-def cases(request: Request):
+def cases(request: Request, compartment: str = ""):
+    """The test cases the user can see; a superadmin can narrow them to one compartment."""
     by_case: dict[tuple, list] = {}
     for r in storage.list_runs():  # newest first
         by_case.setdefault((r["suite_id"], r["case_id"]), []).append(r)
     out = []
     for suite in storage.list_suites():
-        if not _can_see(request, suite):
+        if not _can_see(request, suite) or (compartment and storage.compartment(suite) != compartment.upper()):
             continue
         for c in suite["cases"]:
             runs = by_case.get((suite["id"], c["id"]), [])
             last = runs[0] if runs else None
             out.append({
                 "suite_id": suite["id"], "filename": suite["filename"], "uploaded_at": suite["uploaded_at"],
-                "created_by": suite.get("created_by"),
+                "created_by": suite.get("created_by"), "compartment": storage.compartment(suite),
                 "case_id": c["id"], "title": c["title"], "steps": len(c["steps"]),
                 "recorded": storage.recording_path(suite["id"], c["id"]).exists(),
                 "last_run": results.summary(last) if last else None,
@@ -341,8 +421,9 @@ def cases(request: Request):
 
 
 @app.post("/api/suites")
-async def upload(request: Request, file: UploadFile = File(...)):
+async def upload(request: Request, file: UploadFile = File(...), compartment: str = ""):
     filename = Path(file.filename or "").name
+    into = _new_test_compartment(request, compartment)
     if not filename.lower().endswith(".xlsx"):
         raise HTTPException(400, "Please upload an .xlsx workbook.")
     limit = MAX_UPLOAD_MB * 1024 * 1024
@@ -368,14 +449,14 @@ async def upload(request: Request, file: UploadFile = File(...)):
         log.warning("Upload of %s refused: %s", filename, exc)
         raise HTTPException(400, str(exc))
     suite = {"id": storage.new_id("suite"), "filename": filename, "uploaded_at": storage.now_iso(),
-             "created_by": _user(request), "warnings": warnings, "cases": cases}
+             "created_by": _user(request), "compartment": into, "warnings": warnings, "cases": cases}
     storage.suite_dir(suite["id"]).mkdir(parents=True, exist_ok=True)
     shutil.move(str(tmp_path), storage.workbook_path(suite["id"]))
     storage.save_suite(suite)
     log.info("Uploaded %s as %s: %d case(s)%s", filename, suite["id"], len(cases),
              "".join(f"\n  note: {w}" for w in warnings))
     audit.record(_user(request), "upload", _ip(request), suite_id=suite["id"], file=filename,
-                 cases=[c["id"] for c in cases])
+                 cases=[c["id"] for c in cases], compartment=into)
     return {"suite_id": suite["id"], "cases": [c["id"] for c in cases], "warnings": warnings}
 
 
@@ -383,6 +464,7 @@ async def upload(request: Request, file: UploadFile = File(...)):
 def create_freeform(req: FreeformRequest, request: Request):
     """A test without an Excel file: the steps are created while the user records."""
     url = req.url.strip()
+    into = _new_test_compartment(request, req.compartment)
     if not url.startswith(("http://", "https://")):
         raise HTTPException(400, "Enter the start URL of the application to test, beginning with http:// or https://")
     case_id = f"REC-{datetime.now():%Y%m%d-%H%M%S}"
@@ -390,11 +472,12 @@ def create_freeform(req: FreeformRequest, request: Request):
     case = {"id": case_id, "sheet": case_id, "title": title, "description": f"Recorded without Excel on {url}",
             "steps": [], "freeform": True, "start_url": url}
     suite = {"id": storage.new_id("suite"), "filename": "Recorded without Excel", "source": "recording",
-             "uploaded_at": storage.now_iso(), "created_by": _user(request), "warnings": [], "cases": [case]}
+             "uploaded_at": storage.now_iso(), "created_by": _user(request), "compartment": into,
+             "warnings": [], "cases": [case]}
     storage.save_suite(suite)
     build_workbook(storage.workbook_path(suite["id"]), case)
     audit.record(_user(request), "create_test", _ip(request), suite_id=suite["id"], case_id=case_id,
-                 title=title, url=url)
+                 title=title, url=url, compartment=into)
     return {"suite_id": suite["id"], "case_id": case_id}
 
 
@@ -418,7 +501,8 @@ def case_detail(suite_id: str, case_id: str, request: Request):
     for r in runs:
         r.update({k: v for k, v in results.summary(r).items() if k in ("display", "by_admin")})
     return {
-        "suite": {k: suite.get(k) for k in ("id", "filename", "uploaded_at", "created_by", "warnings", "source")},
+        "suite": {**{k: suite.get(k) for k in ("id", "filename", "uploaded_at", "created_by", "warnings", "source")},
+                  "compartment": storage.compartment(suite)},
         "case": case,
         "target": {"url": target, "has_profile": bool(target and signed_in_at(target, _user(request))),
                    "signed_in_at": signed_in_at(target, _user(request)) if target else None},
@@ -438,7 +522,7 @@ def delete_case(suite_id: str, case_id: str, request: Request):
     storage.delete_case(suite, case["id"])
     log.info("Deleted test case %s from %s (its session logs are kept)", case["id"], suite["id"])
     audit.record(_user(request), "delete_case", _ip(request), suite_id=suite["id"], case_id=case["id"],
-                 title=case["title"], created_by=suite.get("created_by"))
+                 title=case["title"], created_by=suite.get("created_by"), compartment=storage.compartment(suite))
     return {"ok": True}
 
 
@@ -611,8 +695,8 @@ def run_issue_log(run_id: str, request: Request):
     """One run's issue log as a ZIP: report, screenshots, page snapshots, trace, test case and recording."""
     _load_run(request, run_id)
     audit.record(_user(request), "export_issue_log", _ip(request), run_id=run_id)
-    # The studio's own log covers everyone's activity: admins only.
-    return _download(*diagnostics.export_issue_log([run_id], app_log=_is_admin(request)))
+    # The studio's own log covers every compartment's activity: superadmins only.
+    return _download(*diagnostics.export_issue_log([run_id], app_log=_is_super(request)))
 
 
 @app.get("/api/issue-log")
@@ -620,8 +704,9 @@ def issue_log(request: Request, include_passed: bool = False):
     """This device's issue log as a ZIP: every run that did not pass (or every run), all session logs
     and the studio's own log, with an Excel summary."""
     audit.record(_user(request), "export_issue_log", _ip(request), scope="all", include_passed=include_passed)
-    if _is_admin(request):
+    if _is_super(request):
         return _download(*diagnostics.export_issue_log(None, include_passed))
+    # A user's own test cases; an admin's compartment's. The studio's own log covers every compartment.
     own = {(suite["id"], c["id"]) for suite in storage.list_suites() if _can_see(request, suite) for c in suite["cases"]}
     return _download(*diagnostics.export_issue_log(None, include_passed, only_cases=own, app_log=False))
 
