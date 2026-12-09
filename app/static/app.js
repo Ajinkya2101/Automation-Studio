@@ -1579,7 +1579,7 @@ document.addEventListener('keydown', e => {
   const menu = e.target.closest && e.target.closest('details.menu[open]');
   if (menu && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
     e.preventDefault();
-    const items = $$('[role="menuitem"]', menu).filter(x => !x.hidden && !x.disabled);
+    const items = $$('[role^="menuitem"]', menu).filter(x => !x.hidden && !x.disabled);
     const i = items.indexOf(document.activeElement);
     const next = i < 0 ? (e.key === 'ArrowDown' ? 0 : items.length - 1) : (i + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length;
     items[next]?.focus();
@@ -1627,6 +1627,16 @@ window.addEventListener('unhandledrejection', e => reportError(e.reason && e.rea
   setSidebar(sidePref ? sidePref !== 'closed' : !NARROW.matches, false);
   $('#btn-logout').onclick = logout;
   $('#btn-help').onclick = showHelp;
+  const themeBtn = $('#btn-theme'), root = document.documentElement;
+  const showTheme = () => themeBtn.setAttribute('aria-checked', String(root.dataset.theme === 'midnight'));
+  showTheme();
+  themeBtn.onclick = () => {
+    const on = root.dataset.theme !== 'midnight';
+    if (on) root.dataset.theme = 'midnight'; else root.removeAttribute('data-theme');
+    try { localStorage.setItem('studio.theme', on ? 'midnight' : 'light'); } catch { /* not kept, still applied */ }
+    showTheme();
+    announce(on ? 'Midnight mode on.' : 'Midnight mode off.');
+  };
   $('#case-filter').oninput = e => { S.caseFilter = e.target.value; renderCaseList(); };
   const lb = $('#lightbox');
   $('#lb-close').onclick = () => lb.close();

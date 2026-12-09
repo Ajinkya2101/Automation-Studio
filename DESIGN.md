@@ -200,6 +200,9 @@ A cool slate neutral base with a small set of saturated state colours, each pair
 - **Panel** (#ffffff): Cards, sidebar, tables, default buttons.
 - **Console Black** (#0f1623) with **Console Text** (#d6dde8) and **Console Dim** (#8794aa) for timestamps and locators: the log. Log levels light it in pastel blue (#7aa2f7), green (#4ade80), amber (#fbbf24) and red (#f87171).
 
+### Midnight mode
+A dark theme each person can turn on in the user menu (**Midnight mode**); it is kept per browser and also applies to the sign-in page. It is the same system on deep navy rather than black: Canvas #0a1120, Panel #111a2b, Hairline #22304a, Ink #e4eaf4, Muted #a8b4c6, Faint #8b98ad, the top bar #0d1729 with a hairline under it, and the console a shade darker (#070c17) so it still reads as the one darkest surface. State colours keep their meaning and are re-tuned in pairs: a fill that carries a white icon or label (Action Blue #3567dd, Record Red #d42a2a, Fail Red #c62828, Pass Green #1d8f4e, Caution Amber #b8600f), and a light text colour for words on dark (links #7aa7ff, failure text #ff8f8f, pass #6fdc9c, caution #f6c177) on deep soft tints. Every text pair is at least 4.5:1, every icon on a fill at least 3:1. Only tokens change between the themes; components never hard-code a light colour (use `--link` for blue text, `--fail-text` for red text, `--btn-hover`, `--chip-ink`).
+
 ### Named Rules
 **The State-Only Rule.** Saturated colour means something is happening or needs a decision. If an element is not recording, running, passed, failed, or asking for attention, it is ink on white.
 
@@ -309,4 +312,4 @@ A 76px uppercase action tag (CLICK in blue, TYPE in purple, CHECK in green, OPEN
 - **Don't** use emoji or Unicode glyphs as icons; use the inline SVG set (check, x, play, stop, dash, download, warn, key, caret).
 - **Don't** use Record Red for anything but recording, or make anything blink except a live session indicator.
 - **Don't** introduce a second sans or display font; Segoe UI and the mono stack are the whole system.
-- **Don't** add dark surfaces besides the log console and the lightbox scrim.
+- **Don't** add dark surfaces to the light theme besides the log console and the lightbox scrim; darkness belongs to Midnight mode, through tokens.
