@@ -2,8 +2,8 @@
 name: Automation Studio
 description: Record a test once, replay it automatically, and keep the evidence of every run.
 colors:
-  studio-navy: "#1f3a5f"
-  navy-ink: "#dbe6f5"
+  studio-charcoal: "#24262b"
+  charcoal-ink: "#d9dade"
   action-blue: "#2563eb"
   action-blue-deep: "#1d4fd8"
   action-blue-soft: "#e8f0fe"
@@ -24,14 +24,14 @@ colors:
   signin-violet: "#7c3aed"
   test-data-amber: "#92400e"
   test-data-amber-soft: "#fef3c7"
-  ink: "#1b2330"
-  muted-slate: "#4f5d6e"
-  faint-slate: "#626e7e"
-  hairline: "#e1e6ed"
-  field-border: "#cdd6e1"
-  canvas: "#f4f6f9"
+  ink: "#1c1d21"
+  muted-grey: "#55585f"
+  faint-grey: "#696c74"
+  hairline: "#e2e2e5"
+  field-border: "#cfd0d5"
+  canvas: "#f3f3f4"
   panel: "#ffffff"
-  console-black: "#0f1623"
+  console-black: "#17181c"
   console-text: "#d6dde8"
   console-dim: "#8794aa"
   console-error-highlight: "#f8717126"
@@ -142,7 +142,7 @@ components:
     rounded: "{rounded.pill}"
     padding: "1px 8px"
   topbar:
-    backgroundColor: "{colors.studio-navy}"
+    backgroundColor: "{colors.studio-charcoal}"
     textColor: "{colors.panel}"
     height: "56px"
   console:
@@ -160,12 +160,12 @@ components:
 
 Automation Studio is a black box for business tests. Every click, entry and check a consultant performs is captured once, then replayed and logged: a line per action, a screenshot per step, a result per run. The interface is built around that record. The dark log console and the per-step screenshot strip are the heart of the screen; everything else (the test case list, the Excel steps, the run form) exists to start a recording or to read one back.
 
-The surface is plain and dependable on purpose. Consultants spend hours in it on a laptop, beside a live view of the browser being driven, so the chrome is flat white cards on a cool grey canvas, a single system font, and borders instead of shadows. Colour is almost entirely reserved for state: red means recording, blue means running or the next action, green and red-brown mean pass and fail, amber means "look at this before you trust it". When nothing is happening, the screen is close to monochrome.
+The surface is plain and dependable on purpose. Consultants spend hours in it on a laptop, beside a live view of the browser being driven, so the chrome is flat white cards on a neutral grey canvas, a single system font, and borders instead of shadows. Colour is almost entirely reserved for state: red means recording, blue means running or the next action, green and red-brown mean pass and fail, amber means "look at this before you trust it". When nothing is happening, the screen is close to monochrome.
 
 Density is office-tool density: 13 to 14px text, compact tables, tight pill badges. The system borrows the familiarity of the tools its users already live in (Excel, Oracle Fusion, Outlook) rather than adding a visual identity of its own. The product is unbranded; "Automation Studio" is its only mark.
 
 **Key Characteristics:**
-- Flat, bordered white cards on a cool grey canvas; no decorative depth.
+- Flat, bordered white cards on a neutral grey canvas; no decorative depth.
 - Colour carries state, never decoration: recording, running, passed, failed, needs attention.
 - One system sans (Segoe UI) for everything except data, which is monospace.
 - The dark log console is the one deliberately dark surface: the flight recorder itself.
@@ -173,10 +173,10 @@ Density is office-tool density: 13 to 14px text, compact tables, tight pill badg
 
 ## Colors
 
-A cool slate neutral base with a small set of saturated state colours, each paired with a pale "soft" tint for badges and banners.
+A neutral grey base (no blue cast, so blue only ever means an action or the running state) with a small set of saturated state colours, each paired with a pale "soft" tint for badges and banners.
 
 ### Primary
-- **Studio Navy** (#1f3a5f): The top bar and the sign-in page background, with **Navy Ink** (#dbe6f5) for its secondary text. The only large block of colour in the product; it frames the work area and carries the status pill.
+- **Studio Charcoal** (#24262b): The top bar and the sign-in page background, with **Charcoal Ink** (#d9dade) for its secondary text. The only large block of colour in the product; it frames the work area and carries the status pill.
 - **Action Blue** (#2563eb): The primary action (**Run automated**, **Start run**, **Sign in**), links, the active tab underline, the running state (status pill, live dot, progress bar). Deepens to Action Blue Deep (#1d4fd8) on hover; its soft tint (#e8f0fe) marks the selected test case and the dropzone hover.
 
 ### Secondary
@@ -191,17 +191,17 @@ A cool slate neutral base with a small set of saturated state colours, each pair
 - **Test Data Amber** (#92400e) on **Test Data Amber Soft** (#fef3c7): the `${Key}` parameter chips that mark recorded values as changeable test data.
 
 ### Neutral
-- **Ink** (#1b2330): Primary text and headings.
-- **Muted Slate** (#4f5d6e): Secondary text, form labels, descriptions, inactive tabs.
-- **Faint Slate** (#626e7e): Tertiary text: meta lines, table headers, timestamps, locators, empty placeholders. Still at least 4.5:1 on every surface it sits on; hierarchy against Muted Slate comes from size and weight, not from fading.
-- **Hairline** (#e1e6ed): Card borders, table and section dividers, default button borders.
-- **Field Border** (#cdd6e1): Text input and select outlines.
-- **Canvas** (#f4f6f9): Page background behind cards.
+- **Ink** (#1c1d21): Primary text and headings.
+- **Muted Grey** (#55585f): Secondary text, form labels, descriptions, inactive tabs.
+- **Faint Grey** (#696c74): Tertiary text: meta lines, table headers, timestamps, locators, empty placeholders. Still at least 4.5:1 on every surface it sits on; hierarchy against Muted Grey comes from size and weight, not from fading.
+- **Hairline** (#e2e2e5): Card borders, table and section dividers, default button borders.
+- **Field Border** (#cfd0d5): Text input and select outlines.
+- **Canvas** (#f3f3f4): Page background behind cards.
 - **Panel** (#ffffff): Cards, sidebar, tables, default buttons.
-- **Console Black** (#0f1623) with **Console Text** (#d6dde8) and **Console Dim** (#8794aa) for timestamps and locators: the log. Log levels light it in pastel blue (#7aa2f7), green (#4ade80), amber (#fbbf24) and red (#f87171).
+- **Console Black** (#17181c) with **Console Text** (#d6dde8) and **Console Dim** (#8794aa) for timestamps and locators: the log. Log levels light it in pastel blue (#7aa2f7), green (#4ade80), amber (#fbbf24) and red (#f87171).
 
-### Midnight mode
-A dark theme each person can turn on in the user menu (**Midnight mode**); it is kept per browser and also applies to the sign-in page. It is the same system on deep navy rather than black: Canvas #0a1120, Panel #111a2b, Hairline #22304a, Ink #e4eaf4, Muted #a8b4c6, Faint #8b98ad, the top bar #0d1729 with a hairline under it, and the console a shade darker (#070c17) so it still reads as the one darkest surface. State colours keep their meaning and are re-tuned in pairs: a fill that carries a white icon or label (Action Blue #3567dd, Record Red #d42a2a, Fail Red #c62828, Pass Green #1d8f4e, Caution Amber #b8600f), and a light text colour for words on dark (links #7aa7ff, failure text #ff8f8f, pass #6fdc9c, caution #f6c177) on deep soft tints. Every text pair is at least 4.5:1, every icon on a fill at least 3:1. Only tokens change between the themes; components never hard-code a light colour (use `--link` for blue text, `--fail-text` for red text, `--btn-hover`, `--chip-ink`).
+### Dark mode (Graphite)
+A dark theme each person can turn on in the user menu (**Dark mode**); it is kept per browser (an earlier "Midnight" setting opens as Dark mode) and also applies to the sign-in page. It is the same system on neutral charcoal, with no colour cast, so the state colours carry all the colour: Canvas #18191b, Panel #212225, Hairline #323439, Ink #e9eaec, Muted #b3b6bc, Faint #9196a0, the top bar #121315 with a hairline under it, and the console #111214 so it still reads as the one darkest surface. State colours keep their meaning and are re-tuned in pairs: a fill that carries a white icon or label (Action Blue #3a6fe2, Record Red #d42a2a, Fail Red #c62828, Pass Green #1d8f4e, Caution Amber #b8600f), and a light text colour for words on dark (links #8ab0ff, failure text #ff8f8f, pass #6fdc9c, caution #f6c177) on soft tints mixed from the fill and the panel. Every text pair is at least 4.5:1, every icon on a fill at least 3:1. Only tokens change between the themes; components never hard-code a light colour (use `--link` for blue text, `--fail-text` for red text, `--btn-hover`, `--chip-ink`).
 
 ### Named Rules
 **The State-Only Rule.** Saturated colour means something is happening or needs a decision. If an element is not recording, running, passed, failed, or asking for attention, it is ink on white.
@@ -230,7 +230,7 @@ A dark theme each person can turn on in the user menu (**Midnight mode**); it is
 
 ## Layout
 
-A fixed two-column desk: a 290px white sidebar (upload, **Record without Excel**, a filterable test case list) and a fluid main column capped at 1280px, under a sticky 56px navy top bar that holds only the product name, the status pill and one menu. While a session shows the live browser, the desk changes shape: the sidebar steps aside, the browser takes the left 57% (sticky), and the right column becomes the flight recorder only: a one-line test title, then the live steps, the log and Stop. The stepper, description, tabs and previous run come back when the session ends. Below 1100px the two stack, the live view is capped at 48vh, and its own header carries Stop as well. Below 1000px the test case list starts folded away and steps aside after a pick.
+A fixed two-column desk: a 290px white sidebar (upload, **Record without Excel**, a filterable test case list) and a fluid main column capped at 1280px, under a sticky 56px charcoal top bar that holds only the product name, the status pill and one menu. While a session shows the live browser, the desk changes shape: the sidebar steps aside, the browser takes the left 57% (sticky), and the right column becomes the flight recorder only: a one-line test title, then the live steps, the log and Stop. The stepper, description, tabs and previous run come back when the session ends. Below 1100px the two stack, the live view is capped at 48vh, and its own header carries Stop as well. Below 1000px the test case list starts folded away and steps aside after a pick.
 
 Inside a test case the page reads top to bottom: title and meta line, one three-stage stepper (Sign in → Record → Run) that is also the set of actions, the run form or live panel when open, then the tabs. **Last run** comes first whenever a run exists: the flight recorder at rest.
 
@@ -282,8 +282,8 @@ The Last run tab opens on a verdict card: a 34px state circle, a one-sentence he
 - **Error:** A Fail Red 13px message line below the form, never a red field alone.
 
 ### Navigation
-- **Top bar:** Studio Navy, white product name, the status pill (while a session runs elsewhere, its test name links back to it), and one menu (named after the signed-in user) holding Activity, Admin overview, Export issue log, How it works and Sign out.
-- **Sidebar list:** Test cases as 8px-rounded row buttons (ID and badge, title, file and creator); hover #f3f6fa, selected Action Blue Soft with a pale blue border and `aria-current`. A filter field appears above more than six cases.
+- **Top bar:** Studio Charcoal, white product name, the status pill (while a session runs elsewhere, its test name links back to it), and one menu (named after the signed-in user) holding Activity, Admin overview, Export issue log, How it works and Sign out.
+- **Sidebar list:** Test cases as 8px-rounded row buttons (ID and badge, title, file and creator); hover #f0f0f2, selected Action Blue Soft with a pale blue border and `aria-current`. A filter field appears above more than six cases.
 - **Tabs:** ARIA tabs with a count; the active tab is Action Blue Deep with a 2px Action Blue underline; arrow keys move between them.
 - **More menu:** Per test case downloads and Delete live in a "More" menu, never beside the primary action.
 
@@ -302,7 +302,7 @@ A 76px uppercase action tag (CLICK in blue, TYPE in purple, CHECK in green, OPEN
 - **Do** keep colour for state: Record Red for recording, Action Blue for running and the primary action, Pass Green / Fail Red / Caution Amber for outcomes.
 - **Do** pair every status colour with a word or icon (✓, ✕, "failed"), never colour alone.
 - **Do** set machine data (run IDs, URLs, locators, test data, log lines) in mono and everything a person reads in Segoe UI.
-- **Do** separate containers with 1px Hairline (#e1e6ed) borders on white, on the #f4f6f9 canvas.
+- **Do** separate containers with 1px Hairline (#e2e2e5) borders on white, on the #f3f3f4 canvas.
 - **Do** keep one primary (Action Blue) button per context, and give disabled buttons a reason in their title.
 
 ### Don't:
@@ -312,4 +312,4 @@ A 76px uppercase action tag (CLICK in blue, TYPE in purple, CHECK in green, OPEN
 - **Don't** use emoji or Unicode glyphs as icons; use the inline SVG set (check, x, play, stop, dash, download, warn, key, caret).
 - **Don't** use Record Red for anything but recording, or make anything blink except a live session indicator.
 - **Don't** introduce a second sans or display font; Segoe UI and the mono stack are the whole system.
-- **Don't** add dark surfaces to the light theme besides the log console and the lightbox scrim; darkness belongs to Midnight mode, through tokens.
+- **Don't** add dark surfaces to the light theme besides the log console and the lightbox scrim; darkness belongs to Dark mode, through tokens.

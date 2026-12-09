@@ -1,16 +1,16 @@
 :root {
-  --bg: #f4f6f9;
+  --bg: #f3f3f4;
   --panel: #ffffff;
-  --panel-2: #fafbfc;
-  --hover: #f3f6fa;
-  --ink: #1b2330;
-  --muted: #4f5d6e;
-  --faint: #626e7e;
-  --line: #e1e6ed;
-  --line-2: #eef1f5;
-  --field: #cdd6e1;
-  --navy: #1f3a5f;
-  --navy-ink: #dbe6f5;
+  --panel-2: #fafafa;
+  --hover: #f0f0f2;
+  --ink: #1c1d21;
+  --muted: #55585f;
+  --faint: #696c74;
+  --line: #e2e2e5;
+  --line-2: #ededf0;
+  --field: #cfd0d5;
+  --navy: #24262b;
+  --navy-ink: #d9dade;
   --accent: #2563eb;
   --accent-deep: #1d4fd8;
   --accent-soft: #e8f0fe;
@@ -39,7 +39,7 @@
   --tag-type-soft: #f3e8ff;
   --tag-open: #0369a1;
   --tag-open-soft: #e0f2fe;
-  --console: #0f1623;
+  --console: #17181c;
   --console-ink: #d6dde8;
   --console-dim: #8794aa;
   --console-info: #7aa2f7;
@@ -49,83 +49,84 @@
   --console-err-ink: #fecaca;
   --console-err-hl: #f8717126;
   --console-sel: #2f4a7a;
-  --scrim: #0b1220e6;
+  --scrim: #111214e6;
   --link: var(--accent);          /* blue as text (links) */
   --accent-hover: var(--accent-deep);  /* primary button hover fill */
   --fail-text: var(--fail);       /* red as text */
   --chip-ink: var(--navy);
-  --btn-hover: #f5f7fa;
-  --dropzone-line: #b8c4d3;
+  --btn-hover: #f3f3f5;
+  --dropzone-line: #bcbec4;
   --signin-soft: #f5effe;
   --signin-ink: #4c1d95;
   --signin-line: #e1d2fb;
   --topbar-line: transparent;
-  --menu-shadow: 0 12px 32px #0b122033;
+  --menu-shadow: 0 12px 32px #11121433;
   --radius: 10px;
   color-scheme: light;
   --sans: "Segoe UI", system-ui, -apple-system, sans-serif;
   --mono: Consolas, "Cascadia Mono", ui-monospace, monospace;
   --ease: cubic-bezier(.16, 1, .3, 1);
 }
-/* Midnight: the same system on deep navy, for long evening sessions. Tokens only; contrast is
-   checked pair by pair (text 4.5:1 or better, icons on fills 3:1 or better). */
-:root[data-theme="midnight"] {
+/* Dark mode (Graphite): neutral charcoal greys, no colour cast, so the state colours carry all the
+   colour. Tokens only; contrast is checked pair by pair (text 4.5:1 or better, icons on fills 3:1 or better). */
+:root[data-theme="dark"] {
   color-scheme: dark;
-  --bg: #0a1120;
-  --panel: #111a2b;
-  --panel-2: #0e1626;
-  --hover: #18233a;
-  --btn-hover: #18233a;
-  --ink: #e4eaf4;
-  --muted: #a8b4c6;
-  --faint: #8b98ad;
-  --line: #22304a;
-  --line-2: #1a2538;
-  --field: #34445f;
-  --dropzone-line: #34445f;
-  --navy: #0d1729;
-  --navy-ink: #b9c7de;
-  --topbar-line: #1e2a40;
-  --chip-ink: #b9cdf5;
-  --accent: #3567dd;
-  --accent-hover: #2c58c2;
-  --accent-deep: #8fb3ff;
-  --accent-soft: #172a4d;
-  --accent-line: #2c4a80;
-  --link: #7aa7ff;
+  --bg: #18191b;
+  --panel: #212225;
+  --panel-2: #1d1e21;
+  --hover: #2b2c30;
+  --btn-hover: #2b2c30;
+  --ink: #e9eaec;
+  --muted: #b3b6bc;
+  --faint: #9196a0;
+  --line: #323439;
+  --line-2: #28292d;
+  --field: #4a4d54;
+  --dropzone-line: #4a4d54;
+  --navy: #121315;
+  --navy-ink: #c6c8cd;
+  --topbar-line: #2b2c30;
+  --chip-ink: #a0bcff;
+  --accent: #3a6fe2;
+  --accent-hover: #3262cc;
+  --accent-deep: #a0bcff;
+  --accent-soft: #26334f;
+  --accent-line: #2c457a;
+  --link: #8ab0ff;
   --rec: #d42a2a;
-  --rec-soft: #33151a;
-  --rec-line: #5c2229;
+  --rec-soft: #452426;
+  --rec-line: #722627;
   --rec-ink: #fca5a5;
   --signin: #7c3aed;
-  --signin-soft: #241a3d;
+  --signin-soft: #33274d;
   --signin-ink: #d4c1ff;
-  --signin-line: #3d2d66;
+  --signin-line: #4a2d7f;
   --pass: #1d8f4e;
   --pass-ink: #6fdc9c;
-  --pass-soft: #0f2a1d;
-  --pass-line: #1e5236;
+  --pass-soft: #20382d;
+  --pass-line: #1f5337;
   --fail: #c62828;
   --fail-text: #ff8f8f;
-  --fail-soft: #341417;
-  --fail-line: #6a262c;
+  --fail-soft: #422326;
+  --fail-line: #6b2526;
   --warn: #b8600f;
   --warn-ink: #f6c177;
-  --warn-soft: #2e2210;
-  --warn-line: #6b4a17;
+  --warn-soft: #3f2e21;
+  --warn-line: #653e1b;
   --rec-indigo: #a5b4fc;
-  --rec-indigo-soft: #1e2350;
+  --rec-indigo-soft: #363947;
   --param: #fcd38d;
-  --param-soft: #3a2a0c;
+  --param-soft: #443e36;
   --tag-type: #d8b4fe;
-  --tag-type-soft: #2c1a45;
+  --tag-type-soft: #3e3948;
   --tag-open: #7dd3fc;
-  --tag-open-soft: #0c2a3d;
-  --console: #070c17;
+  --tag-open-soft: #303e47;
+  --console: #111214;
+  --scrim: #000000e6;
   --menu-shadow: 0 12px 32px #000a;
 }
-:root[data-theme="midnight"] .confirm { box-shadow: 0 24px 64px #000c; border: 1px solid var(--line); }
-:root[data-theme="midnight"] .shot img, :root[data-theme="midnight"] .lstep .thumb img { opacity: .92; }
+:root[data-theme="dark"] .confirm { box-shadow: 0 24px 64px #000c; border: 1px solid var(--line); }
+:root[data-theme="dark"] .shot img, :root[data-theme="dark"] .lstep .thumb img { opacity: .92; }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 html, body { margin: 0; height: 100%; }
@@ -583,7 +584,7 @@ dialog::backdrop { background: var(--scrim); }
 .lightbox .lb-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; color: #fff; margin-bottom: 8px; font-size: 13.5px; }
 .lightbox .lb-nav { display: flex; gap: 8px; }
 .lightbox img { display: block; max-width: 100%; max-height: calc(96vh - 60px); margin: 0 auto; border-radius: 8px; box-shadow: 0 20px 60px #0008; }
-.confirm { width: min(480px, 92vw); border-radius: var(--radius); box-shadow: 0 24px 64px #0b122055; }
+.confirm { width: min(480px, 92vw); border-radius: var(--radius); box-shadow: 0 24px 64px #11121455; }
 .confirm form { padding: 20px 22px 18px; }
 .confirm h2 { font-size: 17px; margin: 0 0 8px; }
 .confirm #cf-body { font-size: 13.5px; color: var(--muted); }
@@ -602,7 +603,7 @@ dialog::backdrop { background: var(--scrim); }
 .screen-head .dotlive { color: var(--rec); }
 .screen[data-kind="run"] .dotlive { color: var(--accent); }
 .screen[data-kind="signin"] .dotlive { color: var(--signin); }
-.screen iframe { display: block; width: 100%; aspect-ratio: 16 / 10; border: 0; background: #0b1220; }
+.screen iframe { display: block; width: 100%; aspect-ratio: 16 / 10; border: 0; background: #111214; }
 
 /* ---------------------------------------------------------------- activity + admin */
 .page-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 16px; flex-wrap: wrap; }

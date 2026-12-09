@@ -1628,14 +1628,14 @@ window.addEventListener('unhandledrejection', e => reportError(e.reason && e.rea
   $('#btn-logout').onclick = logout;
   $('#btn-help').onclick = showHelp;
   const themeBtn = $('#btn-theme'), root = document.documentElement;
-  const showTheme = () => themeBtn.setAttribute('aria-checked', String(root.dataset.theme === 'midnight'));
+  const showTheme = () => themeBtn.setAttribute('aria-checked', String(root.dataset.theme === 'dark'));
   showTheme();
   themeBtn.onclick = () => {
-    const on = root.dataset.theme !== 'midnight';
-    if (on) root.dataset.theme = 'midnight'; else root.removeAttribute('data-theme');
-    try { localStorage.setItem('studio.theme', on ? 'midnight' : 'light'); } catch { /* not kept, still applied */ }
+    const on = root.dataset.theme !== 'dark';
+    if (on) root.dataset.theme = 'dark'; else root.removeAttribute('data-theme');
+    try { localStorage.setItem('studio.theme', on ? 'dark' : 'light'); } catch { /* not kept, still applied */ }
     showTheme();
-    announce(on ? 'Midnight mode on.' : 'Midnight mode off.');
+    announce(on ? 'Dark mode on.' : 'Dark mode off.');
   };
   $('#case-filter').oninput = e => { S.caseFilter = e.target.value; renderCaseList(); };
   const lb = $('#lightbox');

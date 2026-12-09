@@ -1,5 +1,6 @@
-// Midnight mode, chosen in the user menu and kept per browser. Loaded in <head>, before the page
-// paints, so a midnight page never flashes white.
+// Dark mode, chosen in the user menu and kept per browser. Loaded in <head>, before the page
+// paints, so a dark page never flashes white. 'midnight' is the earlier name of the same setting.
 try {
-  if (localStorage.getItem('studio.theme') === 'midnight') document.documentElement.dataset.theme = 'midnight';
+  const v = localStorage.getItem('studio.theme');
+  if (v === 'dark' || v === 'midnight') document.documentElement.dataset.theme = 'dark';
 } catch (e) { /* storage blocked: stay light */ }
