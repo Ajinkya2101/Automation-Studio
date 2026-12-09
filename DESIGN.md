@@ -227,7 +227,7 @@ A cool slate neutral base with a small set of saturated state colours, each pair
 
 ## Layout
 
-A fixed two-column desk: a 290px white sidebar (upload, **Record without Excel**, a filterable test case list) and a fluid main column capped at 1280px, under a sticky 56px navy top bar that holds only the product name, the status pill and one menu. While a session shows the live browser, the desk changes shape: the sidebar steps aside, the browser takes the left 57% (sticky), and the test case with its live steps and log takes the right, so the person acts and reads at once. Below 1100px the two stack.
+A fixed two-column desk: a 290px white sidebar (upload, **Record without Excel**, a filterable test case list) and a fluid main column capped at 1280px, under a sticky 56px navy top bar that holds only the product name, the status pill and one menu. While a session shows the live browser, the desk changes shape: the sidebar steps aside, the browser takes the left 57% (sticky), and the right column becomes the flight recorder only: a one-line test title, then the live steps, the log and Stop. The stepper, description, tabs and previous run come back when the session ends. Below 1100px the two stack, the live view is capped at 48vh, and its own header carries Stop as well. Below 1000px the test case list starts folded away and steps aside after a pick.
 
 Inside a test case the page reads top to bottom: title and meta line, one three-stage stepper (Sign in → Record → Run) that is also the set of actions, the run form or live panel when open, then the tabs. **Last run** comes first whenever a run exists: the flight recorder at rest.
 
@@ -261,10 +261,10 @@ Plain and dependable: bordered, flat, 600 weight, always with a text label.
 - **Status pill (top bar):** Translucent white when idle; solid Record Red, Action Blue or Signin Violet with a blinking dot while a session runs. It also says how many other users are busy; its tooltip names them.
 
 ### Stepper (signature)
-One bordered strip of three stages, Sign in → Record → Run, each a button that performs its stage. A stage shows a numbered circle that turns into a Pass Green check when done, a bold label and a one-line state ("Sign-in saved…", "Record the steps first"), so a disabled stage always says why. The next stage needed is tinted: Record Red Soft for recording, Action Blue Soft for running. Sign in is labelled optional and never blocks. Unavailable stages use `aria-disabled`, not `disabled`, so keyboard users can still reach the reason. Once a test is recorded and has run, the stepper slims to one line per stage.
+One bordered strip of three stages, Sign in → Record → Run, each a button that performs its stage. A stage shows a numbered circle that turns into a Pass Green check when done, a bold label and a one-line state ("Sign-in saved…", "Record the steps first"), so a disabled stage always says why. The next stage needed is tinted: Record Red Soft for recording, Action Blue Soft for running. Sign in is labelled optional and never blocks. Unavailable stages use `aria-disabled`, not `disabled`, so keyboard users can still reach the reason. Once a test is recorded and has run, the stepper slims to one line per stage. When the recorder left notes (a step with nothing recorded, no checks), the Record stage shows a Caution Amber warn circle and "N notes to check"; the run verdict is never qualified by them (a pass is a pass).
 
 ### Verdict and filmstrip (signature)
-The Last run tab opens on a verdict card: a 34px state circle, a one-sentence headline in the consultant's words ("Needs new test data: the test itself is fine", "Failed at step 1 of 5: …"), the cause, and one recommended action button (Sign in again, Change test data and run, Run again…, Re-record). An older run never pushes an action; it says how later runs went and links to them. The comparison uses the passing run nearest in time, before or after. Under it, the failing step's screenshot beside the same step from the last passing run. Then every step as a frame (screenshot, status badge, duration, error), and the full log behind a disclosure. The issue log is a secondary link "for a developer".
+The Last run tab opens on a verdict card: a 34px state circle, a one-sentence headline in the consultant's words ("Needs new test data: the test itself is fine", "Failed at step 1 of 5: …"), the cause, then straight away the recommended action button (Sign in again, Change test data and run, Run again…, Re-record) and the issue log link, before any evidence. An older run never pushes an action; it says how later runs went and links to them. Then the failing step's screenshot beside the same step from the passing run nearest in time (before or after), at most 720px wide, and the full error behind a disclosure. Then every step as a frame (screenshot, status badge, duration, error), and the full log behind a disclosure. The issue log is a secondary link "for a developer".
 
 ### Cards / Containers
 - **Corner Style:** 10px.
@@ -279,7 +279,7 @@ The Last run tab opens on a verdict card: a 34px state circle, a one-sentence he
 - **Error:** A Fail Red 13px message line below the form, never a red field alone.
 
 ### Navigation
-- **Top bar:** Studio Navy, white product name with a small "Prototype" tag, the status pill, and one menu (named after the signed-in user) holding Activity, Admin overview, Export issue log, How it works and Sign out.
+- **Top bar:** Studio Navy, white product name, the status pill (while a session runs elsewhere, its test name links back to it), and one menu (named after the signed-in user) holding Activity, Admin overview, Export issue log, How it works and Sign out.
 - **Sidebar list:** Test cases as 8px-rounded row buttons (ID and badge, title, file and creator); hover #f3f6fa, selected Action Blue Soft with a pale blue border and `aria-current`. A filter field appears above more than six cases.
 - **Tabs:** ARIA tabs with a count; the active tab is Action Blue Deep with a 2px Action Blue underline; arrow keys move between them.
 - **More menu:** Per test case downloads and Delete live in a "More" menu, never beside the primary action.

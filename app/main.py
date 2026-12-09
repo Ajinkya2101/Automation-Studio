@@ -412,7 +412,7 @@ def cases(request: Request, compartment: str = ""):
             out.append({
                 "suite_id": suite["id"], "filename": suite["filename"], "uploaded_at": suite["uploaded_at"],
                 "created_by": suite.get("created_by"), "compartment": storage.compartment(suite),
-                "case_id": c["id"], "title": c["title"], "steps": len(c["steps"]),
+                "case_id": c["id"], "title": c["title"], "steps": len(c["steps"]), "freeform": bool(c.get("freeform")),
                 "recorded": storage.recording_path(suite["id"], c["id"]).exists(),
                 "last_run": results.summary(last) if last else None,
                 "recent": results.recent(runs),
